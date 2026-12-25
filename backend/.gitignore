@@ -1,2 +1,26 @@
+# Dependencies
 node_modules/
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Test & coverage output
+coverage/
+.vitest/
+
+# Deployment / build artifacts
+.vercel/
+dist/
+
+# Misc / OS / temp files
+*.traineddata
+*.tmp
+.DS_Store
+Thumbs.db
