@@ -1,0 +1,6 @@
+# Untracked local test suite
+/backend/tests/
+
+# Ignore root markdown files except README.md
+/*.md
+!/README.md

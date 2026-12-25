@@ -49,7 +49,7 @@ const findMatchingVolunteers = async (needId) => {
            v.is_available,
            ROUND(
               (ST_Distance(
-                v.geom::geography,
+                v.geom,
                 ST_MakePoint($1, $2)::geography
               ) / 1000.0)::numeric,
               1
@@ -63,7 +63,7 @@ const findMatchingVolunteers = async (needId) => {
          WHERE v.is_available = TRUE
            AND v.geom IS NOT NULL
            AND ST_DWithin(
-             v.geom::geography,
+             v.geom,
              ST_MakePoint($1, $2)::geography,
              50000
            )

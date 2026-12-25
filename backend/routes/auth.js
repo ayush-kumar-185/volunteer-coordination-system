@@ -3,27 +3,36 @@ const router = express.Router()
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const pool = require('../db')
+const { validateBody } = require('../middleware/validate')
+const { registerSchema, loginSchema } = require('../schemas')
 
 const generateTokens = (user) => {
   const accessToken = jwt.sign(
     { id: user.id, email: user.email, role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: '7d' }  
+    { expiresIn: '7d' }
   )
-  return { accessToken } 
+  return { accessToken }
 }
 
 // POST /api/auth/register
-router.post('/register', async (req, res) => {
-  const { email, password, full_name, role, phone} = req.body
+router.post('/register', validateBody(registerSchema), async (req, res) => {
+  const { email, password, full_name, name, role, phone, invite_code } = req.body
+  const resolvedName = full_name || name
 
-  if (!email || !password || !role) {
-    return res.status(400).json({ success: false, error: 'email, password and role are required' })
+  if (!resolvedName) {
+    return res.status(400).json({ success: false, error: 'full_name is required' })
   }
 
-  const validRoles = ['ngo_admin', 'field_worker', 'volunteer']
-  if (!validRoles.includes(role)) {
-    return res.status(400).json({ success: false, error: 'Invalid role' })
+  // Prevent unauthenticated privilege escalation to ngo_admin
+  if (role === 'ngo_admin') {
+    const expectedInvite = process.env.ADMIN_INVITE_CODE
+    if (!expectedInvite || invite_code !== expectedInvite) {
+      return res.status(403).json({
+        success: false,
+        error: 'Valid admin invite code is required to register as NGO Admin'
+      })
+    }
   }
 
   try {
@@ -36,24 +45,18 @@ router.post('/register', async (req, res) => {
 
     const result = await pool.query(
       `INSERT INTO users (email, password_hash, full_name, role, phone)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id, email, role, full_name`,
-      [email, password_hash, full_name, role, phone ]
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, email, role, full_name`,
+      [email, password_hash, resolvedName, role, phone || null]
     )
 
     const user = result.rows[0]
     const { accessToken } = generateTokens(user)
 
-    // await pool.query(
-    //   `INSERT INTO refresh_tokens (user_id, token, expires_at)
-    //    VALUES ($1,$2, NOW() + INTERVAL '7 days')`,
-    //   [user.id, refreshToken]
-    // )
-
     res.status(201).json({
       success: true,
-      data: { user, accessToken}
+      data: { user, accessToken }
     })
-
   } catch (err) {
     console.error('Register error:', err.message)
     res.status(500).json({ success: false, error: 'Registration failed' })
@@ -61,12 +64,8 @@ router.post('/register', async (req, res) => {
 })
 
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', validateBody(loginSchema), async (req, res) => {
   const { email, password } = req.body
-
-  if (!email || !password) {
-    return res.status(400).json({ success: false, error: 'Email and password required' })
-  }
 
   try {
     const result = await pool.query(
@@ -89,12 +88,6 @@ router.post('/login', async (req, res) => {
 
     const { accessToken } = generateTokens(user)
 
-    // await pool.query(
-    //   `INSERT INTO refresh_tokens (user_id, token, expires_at)
-    //    VALUES ($1,$2, NOW() + INTERVAL '7 days')`,
-    //   [user.id, refreshToken]
-    // )
-
     res.json({
       success: true,
       data: {
@@ -102,7 +95,6 @@ router.post('/login', async (req, res) => {
         accessToken
       }
     })
-
   } catch (err) {
     console.error('Login error:', err.message)
     res.status(500).json({ success: false, error: 'Login failed' })
@@ -111,13 +103,6 @@ router.post('/login', async (req, res) => {
 
 // POST /api/auth/logout
 router.post('/logout', async (req, res) => {
-  // const { refreshToken } = req.body
-  // if (refreshToken) {
-  //   await pool.query(
-  //     'UPDATE refresh_tokens SET is_revoked = TRUE WHERE token = $1',
-  //     [refreshToken]
-  //   )
-  // }
   res.json({ success: true, message: 'Logged out' })
 })
 

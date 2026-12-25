@@ -1,15 +1,19 @@
 const { Pool } = require('pg')
 require('dotenv').config()
 
+const rawUrl = process.env.DATABASE_URL || ''
+const connectionString =
+  rawUrl.includes('sslmode=require') && !rawUrl.includes('uselibpqcompat=')
+    ? rawUrl.replace('sslmode=require', 'uselibpqcompat=true&sslmode=require')
+    : rawUrl
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString,
   ssl: { rejectUnauthorized: false }
 })
 
 pool.connect((err, client, release) => {
   if (err) {
-    console.log(`${process.env.DATABASE_URL}`);
-    
     console.error('Database connection failed:', err.message)
     return
   }
@@ -18,12 +22,3 @@ pool.connect((err, client, release) => {
 })
 
 module.exports = pool
-
-// test lines
-// pool.query('SELECT NOW()', (err, result) => {
-//   if (err) {
-//     console.error('Test query failed:', err.message)
-//   } else {
-//     console.log('DB timestamp:', result.rows[0].now)
-//   }
-// })
