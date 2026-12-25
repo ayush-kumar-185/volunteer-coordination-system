@@ -1,50 +1,73 @@
-# Volunteer Coordination System
+# VolunteerConnect 🤝
+# Demo Video link - https://youtu.be/1cp1YrcmxkI?si=RwgXJbUfTfLWqMPm
 
-An AI-assisted community relief coordination platform for NGOs in India. It ingests unstructured help requests from **web forms**, **handwritten/printed photos (AI Vision)**, **WhatsApp text**, and **WhatsApp voice notes (Hindi/English)**, enriches and deduplicates them, matches available volunteers spatially via **PostGIS**, dispatches alerts over **WhatsApp (Twilio)**, and updates an interactive **command dashboard** in real time via **Server-Sent Events (SSE)**.
+## For Trial Use
+- **Admin**: `username = piyush@gmail.com` | `password = piyush@234`
+- **Field Worker**: `username = ravi@gmail.com` | `password = ravi@234`
+- **Volunteer**: `username = kishore@gmail.com` | `password = kishore@234`
 
----
+> An AI-powered volunteer coordination system that connects community needs to the right volunteers — in real time.
 
-## Key Features
-
-- **Multi-Channel Need Intake**:
-  - **Web Form (`/report`)**: Category tile grid, quick-pick affected counts, urgency slider, and duplicate-merge feedback.
-  - **Photo Scan AI (`POST /api/ingest/photo`)**: Extracts structured fields directly from handwritten or printed English/Hindi notes using **Gemini 2.5 Flash Vision**.
-  - **WhatsApp Text & Voice Notes (`POST /api/ingest/whatsapp`)**: Transcribes audio via **Groq Whisper (`whisper-large-v3`)** and replies immediately with `200 TwiML` + async confirmation.
-- **Smart Triage & Spatial Matching**:
-  - **Structured LLM Extraction**: Gemini 2.5 Flash native JSON `responseSchema`.
-  - **Dynamic Urgency Scoring (`1–10`)**: Combines LLM severity, category weight, affected count, and hours unaddressed.
-  - **Geocoding**: 24h in-memory cache + **OpenStreetMap Nominatim** + free **Photon (Komoot)** fallback.
-  - **Deduplication**: Merges duplicate open reports within **500 m** (or matching location keywords) inside 24 hours.
-  - **Volunteer Matching**: Ranks top 3 available volunteers within **50 km** using PostGIS (`60%` skills, `30%` distance, `10%` weekly hours).
-- **Real-Time Admin Dashboard (`/dashboard`)**:
-  - Interactive **OpenStreetMap** (`react-leaflet`, **no API key required**) with urgency markers, smooth `flyTo`, legend, and reset view.
-  - Live **SSE + TanStack Query** auto-refresh with connection status indicator.
-  - **3 Tabs**: `Needs` (search, urgency chips, category/status filters, sort), `Gaps` (unmet 6+ hour needs), and `Team` (volunteer directory with availability toggle).
-  - **CSV Export**, **Copy Summary**, **Open in Maps**, **Dispatch**, **Mark Resolved**, and **Unassign & Reopen**.
-- **Role-Based Portals**:
-  - `ngo_admin` → `/dashboard` (and `/report`); signup protected by `ADMIN_INVITE_CODE`.
-  - `field_worker` → `/report`.
-  - `volunteer` → `/my-tasks` (accept/decline/complete assignments, Google Maps link, live stats & history) + WhatsApp `YES`/`NO` replies.
-- **Security & Testing**:
-  - JWT auth + RBAC + volunteer ownership checks.
-  - `helmet`, restricted `ALLOWED_ORIGINS` CORS, `express-rate-limit`, `zod` validation, `bcryptjs` (12 rounds), Twilio `X-Twilio-Signature` verification, dedicated-client `FOR UPDATE` DB transactions, and `pino` secret-redacting logs.
-  - Automated **Vitest + Supertest** test suite.
+[![express](https://img.shields.io/badge/Backend-express-009688?style=flat-square)](https://expressjs.com/)
+[![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=flat-square)](https://react.dev/)
+[![Neon](https://img.shields.io/badge/Database-neon-3ECF8E?style=flat-square)](https://console.neon.tech/)
+[![Gemini](https://img.shields.io/badge/AI-Gemini%20API-4285F4?style=flat-square)](https://ai.google.dev/)
+[![Twilio](https://img.shields.io/badge/Notifications-Twilio-F22F46?style=flat-square)](https://twilio.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
 ---
 
-## Tech Stack
+## 📌 The Problem
+
+India has over 3 million registered NGOs, yet resource misallocation remains one of the biggest reasons social programs underdeliver. Community need data sits scattered across WhatsApp chats, paper surveys, and spreadsheets — while volunteers go unmatched to urgent needs nearby.
+
+**VolunteerConnect solves this end-to-end:**  
+Messy field data → AI processing → smart volunteer dispatch → real-time impact tracking.
+
+---
+
+## ✨ Features
+
+### Data Ingestion
+- **Multi-channel intake** — web form (`/report`), handwritten/printed photo scan via **Gemini 2.5 Flash Vision** (`POST /api/ingest/photo`), WhatsApp text, and WhatsApp voice notes (**Groq Whisper `whisper-large-v3`**).
+- **Structured AI extraction** — Gemini 2.5 Flash native JSON `responseSchema` parses English, Hindi, and mixed-language reports reliably.
+- **Instant Twilio webhook ack** — returns `200 TwiML` immediately and processes reports asynchronously with a follow-up WhatsApp confirmation.
+- **Free resilient geocoding** — 24h in-memory TTL cache + **OpenStreetMap Nominatim** primary + **Photon (Komoot)** fallback.
+
+### Intelligence & Data Integrity
+- **Urgency scoring (`1–10`)** — weighted formula combining LLM urgency, category severity, people affected, and hours open.
+- **Geospatial volunteer matching** — PostGIS (`ST_DWithin` within 50 km) ranks top 3 available volunteers by skill overlap (`60%`), distance (`30%`), and weekly availability (`10%`).
+- **Gap detection** — flags needs open for **6+ hours** with no volunteer assigned.
+- **Deduplication** — merges duplicate open reports from the last 24 hours within **500 m** (or matching location keywords) across both web and WhatsApp channels.
+- **Race-safe dispatch** — dedicated-client PostgreSQL transactions with `FOR UPDATE` row locking prevent double-booking.
+
+### Action & Real-Time Dashboard
+- **Live Command Center (`/dashboard`)** — interactive **OpenStreetMap** (`react-leaflet`, **no API key required**) with urgency markers, smooth `flyTo`, legend, and reset view.
+- **Real-time updates** — native **Server-Sent Events (SSE)** stream (`/api/events`) paired with **TanStack Query** automatic cache invalidation.
+- **Admin Tabs**: `Needs` (search, urgency chips, category/status filters, sort), `Gaps` (6+ hour unmet needs), and `Team` (volunteer directory with availability toggle).
+- **Operational actions**: **+ New Report**, **Export CSV**, **Open in Maps**, **Copy Summary**, **Dispatch Volunteer**, **Mark Resolved**, and **Unassign & Reopen**.
+- **Volunteer portal (`/my-tasks`)** — live active assignment card, **Accept / Decline / Complete** actions, Google Maps link, personal impact stats, and task history; plus WhatsApp `YES`/`NO` replies.
+
+### Security
+- JWT authentication + RBAC (`ngo_admin`, `field_worker`, `volunteer`) + volunteer resource ownership checks.
+- Admin signup protected by `ADMIN_INVITE_CODE`.
+- `helmet`, restricted `ALLOWED_ORIGINS` CORS, `express-rate-limit`, `zod` request validation, `bcryptjs` (12 rounds), Twilio `X-Twilio-Signature` verification, and `pino` secret-redacting logs.
+
+---
+
+## 🛠️ Tech Stack
 
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend** | React 19, Vite 8, Tailwind CSS 3 (dark mode), React Router 7, TanStack Query, Axios, React-Leaflet + OpenStreetMap, Native SSE (`EventSource`), Lucide Icons |
-| **Backend** | Node.js, Express 5, PostgreSQL + PostGIS (`pg`), Helmet, `express-rate-limit`, Zod, Pino, Multer, JWT, bcryptjs |
+| **Backend** | Node.js, Express 5, PostgreSQL + PostGIS (Neon, via `pg`), Helmet, `express-rate-limit`, Zod, Pino, Multer, JWT, bcryptjs |
 | **AI & Messaging** | Google Gemini 2.5 Flash (text & vision), Groq Whisper Large v3 (audio), Twilio WhatsApp API |
 | **Geocoding** | OpenStreetMap Nominatim + Photon (Komoot) + 24h TTL cache |
 | **Testing** | Vitest + Supertest |
 
 ---
 
-## Project Structure
+## 📁 Project Structure
 
 ```text
 volunteer-coordination-system/
@@ -58,9 +81,8 @@ volunteer-coordination-system/
 │   ├── routes/                        # auth, ingest, ingestPhoto, ingestWhatsapp,
 │   │                                  # needs, matches, dispatch, volunteers,
 │   │                                  # volunteerRespond, events
-│   ├── services/                      # llm, scoring, geocoding, dedup, matching,
-│   │                                  # notify, transcribe, events, logger
-│   └── tests/                         # Vitest + Supertest suite
+│   └── services/                      # llm, scoring, geocoding, dedup, matching,
+│                                      # notify, transcribe, events, logger
 └── frontend/
     └── src/
         ├── pages/                     # Login, Register, VolunteerRegister,
@@ -74,17 +96,12 @@ volunteer-coordination-system/
 
 ---
 
-## Getting Started
+## 🚀 Getting Started
 
-### 1. Prerequisites
-- Node.js 18+
-- PostgreSQL database with the **PostGIS** extension enabled
-- API keys: Google Gemini (required), Twilio WhatsApp Sandbox (for WhatsApp), Groq (for voice notes)
+### 1. Run Database Migration
+Run `backend/migrations/001_indexes_and_triggers.sql` once against your PostgreSQL/PostGIS database to create spatial triggers and `GiST`/B-tree performance indexes.
 
-### 2. Run Database Migration
-Run [001_indexes_and_triggers.sql](backend/migrations/001_indexes_and_triggers.sql) once against your PostgreSQL/PostGIS database to create spatial triggers and `GiST`/B-tree performance indexes.
-
-### 3. Configure Environment Variables
+### 2. Configure Environment Variables
 
 **`backend/.env`**
 ```env
@@ -115,7 +132,7 @@ LOG_LEVEL=info
 VITE_API_URL=http://localhost:8080
 ```
 
-### 4. Install & Run
+### 3. Install & Run
 
 ```powershell
 # Terminal 1 — Backend (http://localhost:8080)
@@ -131,16 +148,14 @@ npm run dev
 
 ---
 
-## Testing
+## 🧪 Testing & Build
 
-### Automated Tests (Backend)
 ```powershell
+# Run backend tests (Vitest + Supertest)
 cd backend
 npm test
-```
 
-### Production Build (Frontend)
-```powershell
+# Build frontend for production
 cd frontend
 npm run build
 ```
@@ -152,4 +167,3 @@ npm run build
    ngrok http 8080
    ```
 3. Set Sandbox webhook URL to `https://<your-ngrok-url>/api/ingest/whatsapp` (keep `ENFORCE_TWILIO_SIGNATURE=false` locally).
-
